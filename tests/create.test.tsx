@@ -366,4 +366,90 @@ describe("createRook", () => {
       timeout: 1000,
     });
   });
+
+  it("keeps earlier writes when the store reducer returns the whole store", async () => {
+    type Store = { locale: string; theme: string };
+
+    // Each write takes its own time, and the reducer hands back every key.
+    const [Rook, useRook] = createStoreRook<Store>(
+      { locale: "fr", theme: "light" },
+      {
+        storeReducer: async (values, store) => {
+          await new Promise((resolve) =>
+            setTimeout(resolve, values.locale ? 20 : 1)
+          );
+          return { ...store, ...values } as Store;
+        },
+      }
+    );
+
+    const Component = () => {
+      const [store, update] = useRook();
+      return (
+        <button
+          data-testid="btn"
+          onClick={() => {
+            update({ locale: "en" });
+            update({ theme: "dark" });
+          }}
+        >
+          {`${store.locale} ${store.theme}`}
+        </button>
+      );
+    };
+
+    render(
+      <Rook>
+        <Component />
+      </Rook>
+    );
+
+    const btn = await screen.findByTestId("btn");
+    await act(async () => {
+      btn.click();
+    });
+
+    await waitFor(() => expect(btn).toHaveTextContent("en dark"));
+  });
+
+  it("does not lose a write made before the effects of the previous render ran", async () => {
+    type Store = { a: number; b: number; c: number };
+    const [Rook, useRook] = createStoreRook<Store>({ a: 0, b: 0, c: 0 });
+
+    // Each commit writes the next key from a layout effect, which runs before
+    // the passive effects of that same commit.
+    const Component = () => {
+      const [store, update] = useRook();
+      const sent = React.useRef(new Set<string>());
+      React.useLayoutEffect(() => {
+        const send = (key: keyof Store) => {
+          if (sent.current.has(key)) return;
+          sent.current.add(key);
+          update({ [key]: 1 });
+        };
+        send("a");
+        if (store.a) send("b");
+        if (store.b) send("c");
+      });
+      return (
+        <span data-testid="store">{`${store.a}${store.b}${store.c}`}</span>
+      );
+    };
+
+    // `act` flushes the passive effects at once and would hide the order.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previous = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      const { container } = render(
+        <Rook>
+          <Component />
+        </Rook>
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(container).toHaveTextContent("111");
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = previous;
+    }
+  });
 });
