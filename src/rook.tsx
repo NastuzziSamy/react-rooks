@@ -17,10 +17,12 @@ export const Rook = <
     store: null,
   });
 
-  // Mirror the latest store in a ref so async flows can read it without
+  // Hold the latest store in a ref so async flows can read it without
   // going through a stale closure. This is essential because reducers are
   // asynchronous: two concurrent updateStore calls would otherwise both
   // read the same pre-update state and one update would clobber the other.
+  // Only `init` and the queue write it: copying it back from a render would
+  // put an older store over a newer one.
   const storeRef = React.useRef<StoreRead<Store> | null>(null);
   const initedRef = React.useRef(false);
   const storeReducerRef = React.useRef(storeReducer);
@@ -30,11 +32,6 @@ export const Rook = <
   // through async reducers would both read the same snapshot and the second
   // would overwrite the first's contribution.
   const updateQueueRef = React.useRef<Promise<void>>(Promise.resolve());
-
-  React.useEffect(() => {
-    storeRef.current = rookState.inited ? rookState.store : null;
-    initedRef.current = rookState.inited;
-  }, [rookState]);
 
   React.useEffect(() => {
     storeReducerRef.current = storeReducer;
