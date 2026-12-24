@@ -6,10 +6,13 @@ This guide explains how to release new versions of React Rooks and deploy the de
 
 ### Prerequisites
 
-1. **NPM Token**: Add your NPM token as a repository secret named `NPM_TOKEN`
+1. **npm trusted publisher**: On npmjs.com, open the `react-rooks` package settings and add a GitHub Actions publisher. No token is needed.
 
-   - Go to GitHub repo → Settings → Secrets and variables → Actions
-   - Add secret: `NPM_TOKEN` = your npm token
+   - Organization or user: `NastuzziSamy`
+   - Repository: `react-rooks`
+   - Workflow filename: `release.yml`
+   - Environment name: leave empty
+   - Allowed actions: `npm publish`
 
 2. **GitHub Pages**: Enable GitHub Pages in repository settings
    - Go to Settings → Pages → Source: GitHub Actions
@@ -122,7 +125,7 @@ Triggered by:
 
 **NPM Publish Fails:**
 
-- Check `NPM_TOKEN` secret is set correctly
+- Check the trusted publisher on npmjs.com: every field is case-sensitive
 - Ensure version in `package.json` is bumped
 - Verify npm registry access
 
